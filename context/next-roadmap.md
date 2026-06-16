@@ -34,6 +34,20 @@ Detailed commands and pass/fail criteria are tracked in
 
 ## RC Validation Log
 
+- 2026-06-16: Serious Opus structured review validation completed against the
+  current release-candidate polish diff after explicit user approval.
+  - Command used `review --model opus --json` through
+    `scripts/claude-companion.mjs`.
+  - Claude completed successfully with job id `review-1781633797147-58932f41`
+    and session id `92c5eaf8-198b-43b0-a7ac-d2973fc208e3`.
+  - Actual model usage reported `claude-opus-4-7`; reported cost was
+    `$0.39586000000000005`.
+  - The review found one medium consistency issue around path-specific approval
+    prefixes versus relative-path documentation, plus low-severity coverage and
+    rendering polish. These were fixed in the same pass by documenting
+    current-script-path prefixes, making shell display safer, avoiding the
+    optional blank-line renderer branch, and adding human `setup-profile`
+    coverage.
 - 2026-06-12: Review hang hardening implemented with fake-Claude regression
   coverage.
   - Foreground `review` now writes plugin-owned job state before spawning

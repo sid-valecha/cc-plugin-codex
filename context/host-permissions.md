@@ -24,6 +24,10 @@ Recommended prefixes:
 - `node scripts/claude-companion.mjs design`
 - `node scripts/claude-companion.mjs review`
 
+These are repo-checkout examples. `setup` and `setup-profile` print equivalent
+prefixes using the current script path; installed plugin-cache paths will differ
+from a development checkout. Approve the exact narrow command Codex shows.
+
 Optional, only when the Stop hook is intentionally enabled:
 
 - `node hooks/claude-stop-review.mjs`

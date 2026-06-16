@@ -81,8 +81,9 @@ The plugin must not bypass a tenant/host disclosure denial.
 
 ## Future OSS Enhancements
 
-- Add a `claude-setup` diagnostic that prints the profile snippet when a live
-  rescue/review is blocked by host policy.
+- Implemented: `node scripts/claude-companion.mjs setup-profile` prints the
+  optional profile snippet and narrow approval prefixes without writing files or
+  calling Claude.
 - Add a small command that writes the `claude-companion.config.toml` profile
   after explicit user approval.
 - Add managed-environment docs for admins, including sample allowed prefixes and

@@ -43,7 +43,9 @@ through Codex-native skills and a deterministic Node entry point.
   silent success.
 - Setup recognizes `ANTHROPIC_API_KEY`, `CLAUDE_CODE_USE_BEDROCK=1`, and
   `CLAUDE_CODE_USE_VERTEX=1` as configured environment auth.
-- First-run Codex approval guidance for unmanaged local installs.
+- First-run Codex approval guidance for unmanaged local installs, including a
+  non-billable `setup-profile` helper that prints the optional profile and
+  narrow approval prefixes without writing files.
 - Public Git-backed marketplace install, local/personal marketplace docs, and a
   copyable team marketplace template.
 - Release checklist with deterministic validation, low-cost smoke tests, fresh
@@ -85,18 +87,20 @@ Current completed checks include:
   publishing exists. The current public install path is the Git-backed
   `marketplace` branch.
 
-### Remaining Release Gate
+### Release Candidate Status
 
-- Run one serious validation task with `--model opus` after explicit approval.
-- Record actual `modelUsage` in `context/next-roadmap.md`.
-- Fix or log any release blockers from that pass before tagging or sharing the
-  release candidate.
+- Serious `--model opus` validation completed on 2026-06-16 after explicit
+  approval.
+- Actual `modelUsage` is recorded in `context/next-roadmap.md`.
+- Review findings from that pass were fixed before tagging.
+- Next release action is creating the next release-candidate tag.
 
 ### Version And Tag Policy
 
 - Keep `package.json` and `.codex-plugin/plugin.json` at `0.1.0` for this
   release-candidate line.
-- After the serious Opus validation passes, create tag `v0.1.0-rc.1`.
+- After the serious Opus validation passes, create the next
+  `v0.1.0-rc.<n>` tag.
 - If RC testing stays clean, create the final stable tag `v0.1.0`.
 - Do not create either tag before the Opus validation result and actual
   `modelUsage` are recorded.

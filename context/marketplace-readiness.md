@@ -39,6 +39,10 @@ codex plugin marketplace add sid-valecha/cc-plugin-codex --ref marketplace
 codex plugin add cc-plugin-codex@claude-code-companion
 ```
 
+The `--ref marketplace` flag selects this repository's marketplace catalog
+branch. The `claude-code-companion` suffix is the marketplace name from that
+catalog; it is not a Git branch or npm package name.
+
 Start a new Codex thread after installing so skill metadata is loaded.
 
 ## Personal Install

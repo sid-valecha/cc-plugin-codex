@@ -12,6 +12,9 @@ codex plugin marketplace add sid-valecha/cc-plugin-codex --ref marketplace
 codex plugin add cc-plugin-codex@claude-code-companion
 ```
 
+Here `--ref marketplace` selects this repository's marketplace catalog branch,
+and `cc-plugin-codex@claude-code-companion` is the plugin id from that catalog.
+
 Restart Codex or open a new Codex thread, then ask:
 
 ```text
@@ -26,6 +29,9 @@ mkdir -p ~/plugins
 git clone https://github.com/sid-valecha/cc-plugin-codex.git ~/plugins/cc-plugin-codex
 codex plugin add cc-plugin-codex@personal
 ```
+
+Create or confirm the personal marketplace entry before running the install
+command; cloning alone does not register the plugin with Codex.
 
 For repo or team distribution beyond this public marketplace, use
 `templates/team-marketplace/`.
@@ -61,6 +67,13 @@ Then ask Codex:
 Use claude-setup to check whether Claude Code Companion is ready.
 ```
 
+To print the optional local Codex approval profile without running Claude or
+writing files:
+
+```bash
+node scripts/claude-companion.mjs setup-profile
+```
+
 For actual work, use prompts like:
 
 ```text
@@ -81,11 +94,13 @@ The setup check is non-billable. It checks `node --version`, `npm --version`,
 `claude auth status --text`.
 Setup output also prints first-run Codex approval guidance, including the
 optional `claude-companion` profile and narrow plugin command prefixes to
-approve for live Claude calls.
+approve for live Claude calls. Those printed prefixes use the current script
+path, so a repo checkout and an installed plugin cache can show different
+paths.
 
 If auth is missing, use `claude auth login --claudeai` for Claude subscription accounts. For strict `--bare` mode, use `claude setup-token`, `ANTHROPIC_API_KEY`, Bedrock with `CLAUDE_CODE_USE_BEDROCK=1`, Vertex with `CLAUDE_CODE_USE_VERTEX=1`, or Claude Code `apiKeyHelper`.
 
-First-run live Claude calls also need host approval because they can send prompts, diffs, or workspace context to Claude Code. When Codex offers persistent approvals, approve the narrow command prefix for the mode you are using once, then future calls should not need repeated approval unless auth, policy, or host settings change. See Host Permissions below.
+First-run live Claude calls also need host approval because they can send prompts, diffs, or workspace context to Claude Code. Setup can report Claude auth readiness, but it cannot prove host approval until the first live delegation command is attempted. When Codex offers persistent approvals, approve the exact narrow command prefix Codex shows for the mode you are using once, then future calls should not need repeated approval unless auth, policy, or host settings change. See Host Permissions below.
 
 Raw Node commands are for development, validation, and debugging:
 
@@ -106,7 +121,7 @@ node <codex-plugin-cache>/cc-plugin-codex/0.1.0/scripts/claude-companion.mjs res
 
 After that, normal trusted-local development tasks can use `claude-rescue` with trusted local dev mode. If an organization forces automatic approval review and denies external Claude disclosure, the plugin cannot bypass that policy; a user or admin must allow the narrow Claude delegation prefixes for live Claude calls.
 
-## Codex Skill
+## Skills And Script Commands
 
 The user-facing skills are:
 
@@ -121,7 +136,18 @@ The user-facing skills are:
 - `claude-stop-review-hook`: configure the optional Codex Stop hook review flow.
 - `claude-permissions`: analyze plugin-owned Claude logs for permission prompts and export reviewed `--allowedTools` arguments.
 
-Run a foreground rescue task:
+Users should prefer skill prompts such as:
+
+```text
+Use claude-rescue with trusted local dev mode. Fix the failing test, run the test command, and report the result.
+```
+
+```text
+Use claude-review with --adversarial. Review the current diff and report only actionable findings.
+```
+
+Raw commands are for development, validation, and debugging. Run a foreground
+rescue task directly:
 
 ```bash
 node scripts/claude-companion.mjs rescue --prompt "Inspect the failing test and suggest a fix"
@@ -450,13 +476,13 @@ node scripts/claude-companion.mjs review --base main --timeout-ms 120000
 Run a stricter adversarial review with the same engine:
 
 ```bash
-node scripts/claude-companion.mjs adversarial-review --base main
+node scripts/claude-companion.mjs review --adversarial --base main
 ```
 
-You can also use:
+The legacy compatibility alias remains available:
 
 ```bash
-node scripts/claude-companion.mjs review --adversarial --base main
+node scripts/claude-companion.mjs adversarial-review --base main
 ```
 
 ## Optional Stop Review Hook

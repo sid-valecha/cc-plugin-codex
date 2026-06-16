@@ -98,8 +98,12 @@ test("setup reports ready when fake Claude is installed and authenticated", asyn
   assert.equal(payload.firstRunApproval.profile.path, "~/.codex/claude-companion.config.toml");
   assert.match(payload.firstRunApproval.profile.contents, /approvals_reviewer = "user"/);
   assert.equal(payload.firstRunApproval.profile.launchCommand, "codex --profile claude-companion");
+  assert.equal(
+    payload.firstRunApproval.hostApproval.status,
+    "unverified_until_first_live_call"
+  );
   assert.ok(
-    payload.firstRunApproval.commandPrefixes.includes("node scripts/claude-companion.mjs rescue")
+    payload.firstRunApproval.commandPrefixes.includes(`node ${SCRIPT} rescue`)
   );
   assert.deepEqual(
     payload.checks.map((check) => [check.name, check.ok, check.status]),
@@ -251,8 +255,82 @@ test("setup emits human-readable diagnostics", async () => {
   assert.match(result.stdout, /First-run Claude approval:/);
   assert.match(result.stdout, /approvals_reviewer = "user"/);
   assert.match(result.stdout, /codex --profile claude-companion/);
-  assert.match(result.stdout, /node scripts\/claude-companion\.mjs rescue/);
+  assert.match(result.stdout, /Host approval status: unverified_until_first_live_call/);
+  assert.match(result.stdout, new RegExp(`node ${SCRIPT.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} rescue`));
   assert.match(result.stdout, /Setup looks ready\./);
+});
+
+test("setup-profile prints the optional local profile without probing Claude", async () => {
+  const binDir = await makeBaseBin();
+
+  const result = await new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [SCRIPT, "setup-profile", "--json"], {
+      cwd: ROOT,
+      env: {
+        ...process.env,
+        PATH: binDir
+      },
+      stdio: ["ignore", "pipe", "pipe"]
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk;
+    });
+    child.on("error", reject);
+    child.on("close", (exitCode) => {
+      resolve({ exitCode, stdout, stderr });
+    });
+  });
+
+  assert.equal(result.exitCode, 0);
+  assert.equal(result.stderr, "");
+
+  const payload = JSON.parse(result.stdout);
+  assert.equal(payload.ok, true);
+  assert.equal(payload.status, "completed");
+  assert.equal(payload.profile.path, "~/.codex/claude-companion.config.toml");
+  assert.match(payload.profile.contents, /approval_policy = "on-request"/);
+  assert.equal(payload.hostApproval.status, "unverified_until_first_live_call");
+  assert.ok(payload.commandPrefixes.includes(`node ${SCRIPT} review`));
+});
+
+test("setup-profile emits human-readable profile guidance", async () => {
+  const binDir = await makeBaseBin();
+
+  const result = await new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [SCRIPT, "setup-profile"], {
+      cwd: ROOT,
+      env: {
+        ...process.env,
+        PATH: binDir
+      },
+      stdio: ["ignore", "pipe", "pipe"]
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk;
+    });
+    child.on("error", reject);
+    child.on("close", (exitCode) => {
+      resolve({ exitCode, stdout, stderr });
+    });
+  });
+
+  assert.equal(result.exitCode, 0);
+  assert.equal(result.stderr, "");
+  assert.match(result.stdout, /Claude Companion local Codex profile/);
+  assert.match(result.stdout, /Profile path: ~\/\.codex\/claude-companion\.config\.toml/);
+  assert.match(result.stdout, /approvals_reviewer = "user"/);
+  assert.match(result.stdout, /Host approval: Setup cannot prove Codex host approval/);
+  assert.match(result.stdout, new RegExp(`node ${SCRIPT.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} review`));
 });
 
 test("setup human output surfaces hidden auth guidance", async () => {

@@ -9,8 +9,8 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "Claude Code Companion",
-    "shortDescription": "Delegate Codex tasks to Claude Code.",
-    "longDescription": "Claude Code Companion provides Codex skills and deterministic Node scripts for Claude Code setup diagnostics, rescue tasks, planning, UI/design help, structured review, and background job management.",
+    "shortDescription": "Use local Claude Code from Codex for setup checks, delegation, and reviews.",
+    "longDescription": "Claude Code Companion adds Codex skills for local Claude Code setup diagnostics, task delegation, planning, UI/design help, structured reviews, background job management, and permission proposal analysis.",
     "developerName": "Sid Valecha",
     "category": "Productivity",
     "capabilities": [

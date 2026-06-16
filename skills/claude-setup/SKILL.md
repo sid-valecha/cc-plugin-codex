@@ -25,6 +25,13 @@ For machine-readable output, run:
 node scripts/claude-companion.mjs setup --json
 ```
 
+To print the optional unmanaged-local Codex approval profile and narrow command
+prefixes without probing Claude or writing files, run:
+
+```bash
+node scripts/claude-companion.mjs setup-profile
+```
+
 The setup diagnostic is intentionally non-billable. It only checks:
 
 - `node --version`
@@ -71,5 +78,13 @@ If organization policy forces automatic approval review and denies external
 Claude disclosure, the plugin cannot bypass that policy. Tell the user that an
 admin or workspace policy must allow the narrow Claude delegation command
 prefixes before live Claude calls can run.
+
+If setup is ready but the first live `rescue`, `plan`, `ui`, or `review`
+command is denied by Codex or the host approval reviewer, diagnose that as a
+host permission block, not Claude auth failure. Report the exact narrow command
+prefix Codex asked to run and stop. The `setup-profile` output prints prefixes
+using the current script path, so a repo checkout and an installed plugin cache
+can show different paths. Do not fall back to a local Codex implementation
+unless the user explicitly asks to proceed without Claude.
 
 Do not run a prompt through Claude as part of setup.

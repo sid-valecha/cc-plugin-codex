@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const DEFAULT_TIMEOUT_MS = 5000;
+const SCRIPT_PATH = fileURLToPath(import.meta.url);
 const AUTH_FAILURE_PATTERN =
   /\b(not\s+(logged|authenticated)|logged\s+out|unauthenticated|no\s+valid|invalid\s+auth|login\s+required)\b/i;
 
@@ -58,7 +59,9 @@ const ENV_AUTH_SOURCES = [
 const FIRST_RUN_APPROVAL_GUIDANCE = [
   "Live Claude calls also need Codex host approval because prompts, diffs, or workspace context can be sent to Claude Code.",
   "For unmanaged local Codex installs, create `~/.codex/claude-companion.config.toml` with approval_policy=\"on-request\", approvals_reviewer=\"user\", and sandbox_mode=\"workspace-write\".",
-  "Start Codex with `codex --profile claude-companion`, then approve the narrow plugin command prefix when Codex asks.",
+  "Start Codex with `codex --profile claude-companion`, then approve the exact narrow plugin command prefix Codex shows.",
+  "The prefixes printed below use this script's current path; an installed plugin cache will show a different path from a repo checkout.",
+  "Setup cannot prove host approval before the first live Claude call. If setup is ready but a live call is denied, treat it as a host permission block, not Claude auth failure.",
   "If managed policy forces automatic review and denies external Claude disclosure, an admin or workspace policy must allow the narrow plugin delegation prefixes."
 ];
 
@@ -356,6 +359,8 @@ function usage() {
     "",
     "Implemented subcommands:",
     "  setup     Check local Node, npm, Claude Code, and Claude auth status.",
+    "  setup-profile",
+    "           Print the optional local Codex profile and approval prefixes.",
     "  rescue    Run a foreground or background Claude Code delegation task.",
     "  plan      Ask Claude for read-only planning, architecture, or strategy help.",
     "  ui        Ask Claude for frontend UI/design implementation or polish.",
@@ -655,6 +660,11 @@ async function runSetup() {
     environmentAuth,
     firstRunApproval: {
       guidance: FIRST_RUN_APPROVAL_GUIDANCE,
+      hostApproval: {
+        status: "unverified_until_first_live_call",
+        summary:
+          "Setup cannot prove Codex host approval until a live Claude delegation command is attempted."
+      },
       profile: FIRST_RUN_PROFILE,
       commandPrefixes: buildRecommendedPluginPrefixes()
     }
@@ -663,14 +673,37 @@ async function runSetup() {
   return result;
 }
 
+function runSetupProfile() {
+  return {
+    ok: true,
+    status: "completed",
+    guidance: FIRST_RUN_APPROVAL_GUIDANCE,
+    hostApproval: {
+      status: "unverified_until_first_live_call",
+      summary:
+        "Setup cannot prove Codex host approval until a live Claude delegation command is attempted."
+    },
+    profile: FIRST_RUN_PROFILE,
+    commandPrefixes: buildRecommendedPluginPrefixes()
+  };
+}
+
 function buildRecommendedPluginPrefixes() {
+  const script = shellQuote(SCRIPT_PATH);
   return [
-    "node scripts/claude-companion.mjs rescue",
-    "node scripts/claude-companion.mjs plan",
-    "node scripts/claude-companion.mjs ui",
-    "node scripts/claude-companion.mjs design",
-    "node scripts/claude-companion.mjs review"
+    `node ${script} rescue`,
+    `node ${script} plan`,
+    `node ${script} ui`,
+    `node ${script} design`,
+    `node ${script} review`
   ];
+}
+
+function shellQuote(value) {
+  if (/^[A-Za-z0-9_./:@%+=,-]+$/.test(value)) {
+    return value;
+  }
+  return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
 function collectGuidance(checks) {
@@ -709,6 +742,9 @@ function renderHumanSetup(result) {
     for (const item of result.firstRunApproval.guidance) {
       lines.push(`- ${item}`);
     }
+    if (result.firstRunApproval.hostApproval) {
+      lines.push(`- Host approval status: ${result.firstRunApproval.hostApproval.status}.`);
+    }
     lines.push(
       "",
       `Optional profile: ${result.firstRunApproval.profile.path}`,
@@ -725,6 +761,32 @@ function renderHumanSetup(result) {
   }
 
   lines.push("", result.ok ? "Setup looks ready." : "Setup needs attention.");
+  return lines.join("\n");
+}
+
+function renderHumanSetupProfile(result) {
+  const lines = [
+    "Claude Companion local Codex profile",
+    "",
+    "This is optional and intended for unmanaged local Codex installs. It keeps live Claude approval prompts user-owned; it does not bypass tenant or host policy."
+  ];
+  if (result.hostApproval?.summary) {
+    lines.push(`Host approval: ${result.hostApproval.summary}`);
+  }
+  lines.push(
+    "",
+    `Profile path: ${result.profile.path}`,
+    "```toml",
+    result.profile.contents,
+    "```",
+    `Launch with: ${result.profile.launchCommand}`,
+    "",
+    "Approve only the narrow plugin prefixes you need when Codex prompts:"
+  );
+  for (const prefix of result.commandPrefixes) {
+    lines.push(`- ${prefix}`);
+  }
+  lines.push("", "This command only prints guidance; it does not write files or call Claude.");
   return lines.join("\n");
 }
 
@@ -3293,6 +3355,16 @@ async function main() {
       console.log(renderHumanSetup(result));
     }
     process.exit(result.ok ? 0 : 1);
+  }
+
+  if (command === "setup-profile") {
+    const result = runSetupProfile();
+    if (options.json) {
+      console.log(JSON.stringify(result, null, 2));
+    } else {
+      console.log(renderHumanSetupProfile(result));
+    }
+    process.exit(0);
   }
 
   if (command === "rescue") {
