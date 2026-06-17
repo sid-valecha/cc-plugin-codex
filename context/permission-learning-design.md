@@ -2,12 +2,15 @@
 
 ## Status
 
-Initial Milestone 5 implementation exists for `permissions analyze`, `permissions show`, and `permissions export --format allowed-tools`.
+Initial Milestone 5 implementation exists for `permissions analyze`,
+`permissions show`, `permissions export --format allowed-tools`, and
+`permissions apply`.
 
 Release-candidate polish added explicit rescue integration:
 
 - `--allow-tool <pattern>` passes a reviewed Claude Code allowed tool pattern.
-- `--allowed-tools-file <path>` reads patterns from a JSON array or newline file.
+- `--allowed-tools-file <path>` reads patterns from a JSON array, newline file,
+  or approved `claude_allowed_tools` object file.
 - `--trust-local-dev` applies a curated local development preset for trusted repositories.
 - Claude tool-approval stops are reported as `permission_blocked`, not silent success.
 
@@ -110,6 +113,7 @@ Keep the schema narrow and explicit. Prefer exact commands or tightly scoped pre
 
    ```bash
    node scripts/claude-companion.mjs permissions export --proposal-id <id>
+   node scripts/claude-companion.mjs permissions apply --proposal-id <id> --output ./claude-allowed-tools.json
    ```
 
 ## Feeding Claude Code
@@ -117,15 +121,17 @@ Keep the schema narrow and explicit. Prefer exact commands or tightly scoped pre
 Two possible export targets should remain explicit:
 
 - Print `--allowedTools` arguments for a future rescue invocation.
-- Generate a Claude settings snippet for the user to copy or review.
+- Write an auditable `claude_allowed_tools` file for a future rescue invocation.
 
 Initial implementation prefers explicit command-line arguments because it is reversible and visible in job metadata.
+The `apply` command adds a reusable file path while preserving the same explicit
+review gate: the proposal file must be edited to set `"approved": true` first.
 
 Current rescue integration accepts:
 
 ```bash
 node scripts/claude-companion.mjs rescue --prompt "<task>" --allow-tool "Bash(npm test*)"
-node scripts/claude-companion.mjs rescue --prompt "<task>" --allowed-tools-file ./allowed-tools.txt
+node scripts/claude-companion.mjs rescue --prompt "<task>" --allowed-tools-file ./claude-allowed-tools.json
 node scripts/claude-companion.mjs rescue --prompt "<task>" --trust-local-dev
 ```
 
@@ -156,6 +162,7 @@ Automatically mark these as low or medium only when narrow:
 node scripts/claude-companion.mjs permissions analyze [--job-id <id>] [--cwd <path>]
 node scripts/claude-companion.mjs permissions show --proposal-id <id>
 node scripts/claude-companion.mjs permissions export --proposal-id <id> --format allowed-tools
+node scripts/claude-companion.mjs permissions apply --proposal-id <id> --output ./claude-allowed-tools.json
 node scripts/claude-companion.mjs rescue --prompt "<task>" --allow-tool "Bash(npm test*)"
 node scripts/claude-companion.mjs rescue --prompt "<task>" --allowed-tools-file <path>
 node scripts/claude-companion.mjs rescue --prompt "<task>" --trust-local-dev
@@ -186,11 +193,12 @@ Use fake-Claude fixtures only:
 - permission-blocked rescue output returns `status: permission_blocked`
 - `--allow-tool`, `--allowed-tools-file`, and `--trust-local-dev` pass expected
   Claude Code arguments
+- approved allowlist object files are consumed by `--allowed-tools-file`
 - unrelated events produce no candidates
 - destructive commands are marked high risk
 - duplicate candidates are merged with multiple source job ids
 - proposals preserve source job/session metadata
-- export refuses unapproved proposals
+- export/apply refuse unapproved proposals
 
 ## Open Questions
 

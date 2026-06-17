@@ -161,6 +161,7 @@ function parseArgs(argv) {
     stateDir: null,
     jobId: null,
     proposalId: null,
+    output: null,
     format: "allowed-tools",
     limit: 20,
     sessionId: null,
@@ -241,6 +242,11 @@ function parseArgs(argv) {
     }
     if (arg === "--proposal-id") {
       options.proposalId = readOptionValue(argv, index, arg);
+      index += 1;
+      continue;
+    }
+    if (arg === "--output") {
+      options.output = readOptionValue(argv, index, arg);
       index += 1;
       continue;
     }
@@ -370,7 +376,7 @@ function usage() {
     "  review    Run a structured read-only Claude review.",
     "  adversarial-review",
     "           Run a stricter structured read-only Claude review.",
-    "  permissions analyze|show|export",
+    "  permissions analyze|show|export|apply",
     "           Analyze plugin-owned Claude logs and export reviewed permission proposals.",
     "  hook-stop-review",
     "           Optional Stop hook helper for read-only Claude review.",
@@ -409,7 +415,8 @@ function usage() {
     "  --limit <n>             Limit status output. Defaults to 20.",
     "",
     "Permission proposal options:",
-    "  --proposal-id <id>      Select a permission proposal for show or export.",
+    "  --proposal-id <id>      Select a permission proposal for show, export, or apply.",
+    "  --output <path>         Write an approved permission allowlist file.",
     "  --format <format>       Export format. Currently only allowed-tools.",
     "",
     "Review options:",
@@ -866,6 +873,21 @@ async function readAllowedToolsFile(filePath) {
       throw new Error(`Allowed tools file must contain a JSON string array: ${filePath}`);
     }
     return parsed;
+  }
+  if (trimmed.startsWith("{")) {
+    const parsed = JSON.parse(trimmed);
+    if (
+      !isPlainObject(parsed) ||
+      parsed.kind !== "claude_allowed_tools" ||
+      parsed.approved !== true ||
+      !Array.isArray(parsed.allowedTools) ||
+      !parsed.allowedTools.every((item) => typeof item === "string")
+    ) {
+      throw new Error(
+        `Allowed tools object file must be an approved claude_allowed_tools document with an allowedTools string array: ${filePath}`
+      );
+    }
+    return parsed.allowedTools;
   }
   return raw
     .split(/\r?\n/)
@@ -2125,7 +2147,10 @@ async function runPermissions(options, rest) {
   if (action === "export") {
     return runPermissionsExport(options);
   }
-  throw new Error("permissions requires one of: analyze, show, export");
+  if (action === "apply") {
+    return runPermissionsApply(options);
+  }
+  throw new Error("permissions requires one of: analyze, show, export, apply");
 }
 
 async function runPermissionsAnalyze(options) {
@@ -2469,14 +2494,82 @@ async function runPermissionsExport(options) {
   };
 }
 
+async function runPermissionsApply(options) {
+  if (!options.output?.trim()) {
+    throw new Error("permissions apply requires --output <path>");
+  }
+  const stateDir = resolveStateDir(options.stateDir);
+  const proposal = await readApprovedPermissionProposal(stateDir, options.proposalId);
+  const cwd = await resolveCwd(options.cwd);
+  const outputPath = path.resolve(cwd, options.output);
+  const allowedTools = allowedToolsFromProposal(proposal);
+  const allowlist = buildAllowedToolsDocument(proposal, allowedTools);
+  await mkdir(path.dirname(outputPath), { recursive: true });
+  await writeFile(outputPath, `${JSON.stringify(allowlist, null, 2)}\n`, "utf8");
+  return {
+    ok: true,
+    status: "completed",
+    stateDir,
+    proposalPath: permissionProposalPath(stateDir, proposal.id),
+    proposalId: proposal.id,
+    outputPath,
+    format: "allowed-tools-file",
+    allowedTools,
+    allowlist,
+    nextCommands: {
+      rescue: `node scripts/claude-companion.mjs rescue --allowed-tools-file ${shellQuote(outputPath)} --prompt "<task>"`
+    }
+  };
+}
+
+async function readApprovedPermissionProposal(stateDir, proposalId) {
+  const proposal = await readPermissionProposal(stateDir, proposalId);
+  if (proposal.approved !== true) {
+    throw new Error(
+      `Permission proposal ${proposal.id} is not approved. Review and edit the proposal file to set "approved": true before use.`
+    );
+  }
+  return proposal;
+}
+
+function allowedToolsFromProposal(proposal) {
+  return proposal.candidates
+    .map((candidate) => candidate.pattern)
+    .filter(Boolean)
+    .sort();
+}
+
+function buildAllowedToolsDocument(proposal, allowedTools) {
+  return {
+    version: 1,
+    kind: "claude_allowed_tools",
+    approved: true,
+    proposalId: proposal.id,
+    generatedAt: new Date().toISOString(),
+    workspaceRoot: proposal.workspaceRoot,
+    sourceJobs: proposal.sourceJobs || [],
+    candidateCount: proposal.candidateCount ?? proposal.candidates.length,
+    allowedTools,
+    candidates: proposal.candidates.map((candidate) => ({
+      pattern: candidate.pattern,
+      risk: candidate.risk,
+      sourceJobIds: candidate.sourceJobIds || []
+    }))
+  };
+}
+
 function buildPermissionNextCommands(proposalId) {
   return {
     show: `node scripts/claude-companion.mjs permissions show --proposal-id ${proposalId}`,
-    export: `node scripts/claude-companion.mjs permissions export --proposal-id ${proposalId} --format allowed-tools`
+    export: `node scripts/claude-companion.mjs permissions export --proposal-id ${proposalId} --format allowed-tools`,
+    apply: `node scripts/claude-companion.mjs permissions apply --proposal-id ${proposalId} --output ./claude-allowed-tools.json`
   };
 }
 
 function renderHumanPermissions(result) {
+  if (result.format === "allowed-tools-file") {
+    return renderHumanPermissionsApply(result);
+  }
   if (result.format === "allowed-tools") {
     return renderHumanPermissionsExport(result);
   }
@@ -2522,6 +2615,17 @@ function renderHumanPermissionsExport(result) {
     "",
     "Arguments:",
     result.argv.map((arg) => JSON.stringify(arg)).join(" ")
+  ].join("\n");
+}
+
+function renderHumanPermissionsApply(result) {
+  return [
+    `Permission proposal: ${result.proposalId}`,
+    `Allowed tools file: ${result.outputPath}`,
+    "Allowed tools:",
+    ...(result.allowedTools.length > 0 ? result.allowedTools.map((tool) => `- ${tool}`) : ["- none"]),
+    "",
+    `Use with: ${result.nextCommands.rescue}`
   ].join("\n");
 }
 

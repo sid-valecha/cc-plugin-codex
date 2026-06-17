@@ -39,6 +39,8 @@ through Codex-native skills and a deterministic Node entry point.
 - Planning and UI/design skill surfaces.
 - Trusted local dev tool allowlist and explicit `--allow-tool` /
   `--allowed-tools-file` support.
+- `permissions apply` writes reviewed proposals to an auditable
+  `claude_allowed_tools` file for explicit future `--allowed-tools-file` use.
 - Permission-blocked Claude runs are surfaced as `permission_blocked`, not
   silent success.
 - Setup recognizes `ANTHROPIC_API_KEY`, `CLAUDE_CODE_USE_BEDROCK=1`, and
