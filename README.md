@@ -205,9 +205,15 @@ Analyze permission prompts from plugin-owned job logs:
 node scripts/claude-companion.mjs permissions analyze --job-id <job-id>
 node scripts/claude-companion.mjs permissions show --proposal-id <proposal-id>
 node scripts/claude-companion.mjs permissions export --proposal-id <proposal-id> --format allowed-tools
+node scripts/claude-companion.mjs permissions apply --proposal-id <proposal-id> --output ./claude-allowed-tools.json
 ```
 
-Permission proposals are written under plugin state and must be reviewed before export. The export command refuses proposals unless the proposal file has been explicitly edited to set `"approved": true`. Export prints `--allowedTools` arguments only; rescue does not consume proposals automatically.
+Permission proposals are written under plugin state and must be reviewed before
+export or apply. Both commands refuse proposals unless the proposal file has
+been explicitly edited to set `"approved": true`. `export` prints
+`--allowedTools` arguments. `apply` writes an auditable
+`claude_allowed_tools` JSON file that can be passed explicitly with
+`--allowed-tools-file`; rescue does not consume proposals automatically.
 
 Use `node scripts/claude-companion.mjs review --adversarial` when you want the same structured review with a stricter prompt that looks harder for subtle failure modes. The compatibility alias `adversarial-review` still exists, but `claude-review` is the main review skill.
 
@@ -233,7 +239,8 @@ For narrower control, pass one or more explicit Claude Code tool patterns:
 node scripts/claude-companion.mjs rescue --prompt "<task>" --allow-tool "Bash(python3 -m unittest*)"
 ```
 
-Or read patterns from a JSON array or newline file:
+Or read patterns from a JSON array, newline file, or approved
+`claude_allowed_tools` file produced by `permissions apply`:
 
 ```bash
 node scripts/claude-companion.mjs rescue --prompt "<task>" --allowed-tools-file ./claude-allowed-tools.txt

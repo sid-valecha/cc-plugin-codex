@@ -719,3 +719,67 @@ test("permissions export refuses unapproved proposals and exports approved allow
   assert.match(human.stdout, /Allowed tools:/);
   assert.match(human.stdout, /"Bash\(npm test\)"/);
 });
+
+test("permissions apply writes an approved auditable allowed-tools file", async () => {
+  const stateDir = await mkdtemp(path.join(tmpdir(), "claude-permissions-state-"));
+  const outputPath = path.join(stateDir, "project-allowed-tools.json");
+  await writePermissionJob(stateDir, {
+    id: "rescue-apply",
+    logText: "Permission requested for Bash(npm test)"
+  });
+  const analyze = await runCli([
+    "permissions",
+    "analyze",
+    "--job-id",
+    "rescue-apply",
+    "--state-dir",
+    stateDir,
+    "--json"
+  ]);
+  assert.equal(analyze.exitCode, 0, analyze.stderr);
+  const proposal = JSON.parse(analyze.stdout).proposal;
+
+  const refused = await runCli([
+    "permissions",
+    "apply",
+    "--proposal-id",
+    proposal.id,
+    "--output",
+    outputPath,
+    "--state-dir",
+    stateDir,
+    "--json"
+  ]);
+  assert.equal(refused.exitCode, 1);
+  assert.match(refused.stderr, /not approved/);
+
+  const proposalPath = path.join(stateDir, "permissions", `${proposal.id}.json`);
+  const approved = JSON.parse(await readFile(proposalPath, "utf8"));
+  approved.approved = true;
+  await writeFile(proposalPath, `${JSON.stringify(approved, null, 2)}\n`, "utf8");
+
+  const applied = await runCli([
+    "permissions",
+    "apply",
+    "--proposal-id",
+    proposal.id,
+    "--output",
+    outputPath,
+    "--state-dir",
+    stateDir,
+    "--json"
+  ]);
+  assert.equal(applied.exitCode, 0, applied.stderr);
+  const payload = JSON.parse(applied.stdout);
+  assert.equal(payload.outputPath, outputPath);
+  assert.deepEqual(payload.allowedTools, ["Bash(npm test)"]);
+  assert.match(payload.nextCommands.rescue, /--allowed-tools-file/);
+
+  const allowlist = JSON.parse(await readFile(outputPath, "utf8"));
+  assert.equal(allowlist.version, 1);
+  assert.equal(allowlist.kind, "claude_allowed_tools");
+  assert.equal(allowlist.approved, true);
+  assert.equal(allowlist.proposalId, proposal.id);
+  assert.deepEqual(allowlist.sourceJobs, ["rescue-apply"]);
+  assert.deepEqual(allowlist.allowedTools, ["Bash(npm test)"]);
+});

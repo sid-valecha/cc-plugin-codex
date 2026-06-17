@@ -217,6 +217,59 @@ test("rescue passes allowed tools and trusted local dev preset to Claude", async
   assert.ok(claudeArgs.slice(allowedIndex + 1).includes("Bash(custom check*)"));
 });
 
+test("rescue reads auditable allowed-tools object files", async () => {
+  const binDir = await makeFakeClaudeBin();
+  const workDir = await mkdtemp(path.join(tmpdir(), "claude-rescue-cwd-"));
+  const argsFile = path.join(workDir, "args.txt");
+  const allowedToolsFile = path.join(workDir, "allowed-tools-object.json");
+  await writeFile(
+    allowedToolsFile,
+    `${JSON.stringify(
+      {
+        version: 1,
+        kind: "claude_allowed_tools",
+        approved: true,
+        proposalId: "perm-test",
+        allowedTools: ["Bash(npm test)", "Read"]
+      },
+      null,
+      2
+    )}\n`,
+    "utf8"
+  );
+
+  const result = await runCli(
+    [
+      "rescue",
+      "--prompt",
+      "Fix and verify",
+      "--allowed-tools-file",
+      allowedToolsFile,
+      "--session-id",
+      "session-auditable-tools",
+      "--cwd",
+      workDir,
+      "--json"
+    ],
+    {
+      binDir,
+      env: {
+        FAKE_CLAUDE_ARGS_FILE: argsFile
+      }
+    }
+  );
+
+  assert.equal(result.exitCode, 0, result.stderr);
+  const payload = JSON.parse(result.stdout);
+  assert.deepEqual(payload.allowedTools, ["Bash(npm test)", "Read"]);
+
+  const claudeArgs = (await readFile(argsFile, "utf8")).trim().split("\n");
+  const allowedIndex = claudeArgs.indexOf("--allowedTools");
+  assert.notEqual(allowedIndex, -1);
+  assert.ok(claudeArgs.slice(allowedIndex + 1).includes("Bash(npm test)"));
+  assert.ok(claudeArgs.slice(allowedIndex + 1).includes("Read"));
+});
+
 test("rescue reports Claude tool approval requests as permission_blocked", async () => {
   const binDir = await makeFakeClaudeBin();
 
